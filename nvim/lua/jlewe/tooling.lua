@@ -1,5 +1,5 @@
 -- Shared development-tool inventory for plugin configuration and install.lua.
-return {
+local tooling = {
   lsp_servers = {
     "bashls",
     "helm_ls",
@@ -14,7 +14,6 @@ return {
     "bash-language-server",
     "black",
     "debugpy",
-    "ghostty-ls",
     "helm-ls",
     "json-lsp",
     "lua-language-server",
@@ -46,3 +45,10 @@ return {
 
   dap_adapters = { "python" },
 }
+
+-- These are the two binary targets published by the ghostty-ls registry.
+if (jit.os == "OSX" and jit.arch == "arm64") or (jit.os == "Linux" and jit.arch == "x64") then
+  table.insert(tooling.mason_packages, "ghostty-ls")
+end
+
+return tooling

@@ -5,6 +5,8 @@
 
 # Global settings
 Host *
+  # OpenSSH outside Apple's distribution can ignore Apple's Keychain option.
+  IgnoreUnknown UseKeychain
   # 1Password SSH Agent (macOS)
   # IdentityAgent "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
 
@@ -14,7 +16,7 @@ Host *
 
   # Reuse connections
   ControlMaster auto
-  ControlPath ~/.ssh/sockets/%r@%h:%p
+  ControlPath ~/.ssh/cm-%C
   ControlPersist 600
 
 # GitHub

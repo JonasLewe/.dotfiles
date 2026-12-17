@@ -1,4 +1,4 @@
-.TH DOTFILES 7 "2026-07-17" "dotfiles" "Dotfiles Reference"
+.TH DOTFILES 7 "2026-12-17" "dotfiles" "Dotfiles Reference"
 .SH NAME
 dotfiles \- personal system configuration reference
 .SH DESCRIPTION
@@ -28,13 +28,13 @@ Multiplexer|tmux/tmux.conf
 Git|git/gitconfig
 Git Email (per-machine)|~/.gitconfig.local
 Man Page|man/dotfiles.7
+Window Borders (macOS, optional)|borders/bordersrc
 Window Manager (Linux)|hyprland/hyprland.lua
 Status Bar (Linux)|waybar/config.jsonc + style.css
 App Launcher (Linux)|rofi/config.rasi
 Power Menu (Linux)|rofi/powermenu.sh
 Notifications (Linux)|dunst/dunstrc
-Wallpaper (Linux)|~/.config/hypr/hyprpaper.conf
-Lock Screen (Linux)|~/.config/hypr/hyprlock.conf
+Lock Screen (Linux)|hyprland/hyprlock.conf
 .TE
 .
 .SH SYMLINKS
@@ -54,13 +54,26 @@ zsh/zshrc|~/.zshrc|All
 zsh/zprofile|~/.zprofile|All
 git/gitconfig|~/.gitconfig|All
 git/gitignore_global|~/.gitignore_global|All
-ghostty/|~/.config/ghostty|All
+ghostty/|~/.config/ghostty|Desktop
+borders/|~/.config/borders|macOS
 hyprland/|~/.config/hypr|Linux
 waybar/|~/.config/waybar|Linux
 rofi/|~/.config/rofi|Linux
 dunst/|~/.config/dunst|Linux
-man/dotfiles.7|~/.local/share/man/man7/dotfiles.7|Linux
+man/dotfiles.7|~/.local/share/man/man7/dotfiles.7|Desktop
 .TE
+.P
+An explicit XDG_CONFIG_HOME replaces ~/.config for application directories.
+The installer links the Borders configuration only if borders is installed.
+Run the installer again with
+.B \-\-update
+to install missing tools and back up conflicting files without prompts.
+Use
+.B \-\-check
+to verify an installation without changing links or installing packages.
+Use
+.B \-\-config-only
+on pre-provisioned servers to skip system packages and desktop files.
 .
 .SH LIVE REFERENCE
 Keybindings are intentionally not copied into this man page, so it cannot
@@ -105,7 +118,7 @@ killall waybar && waybar &
 Repository root (all configs)
 .TP
 .B ~/.dotfiles/install.sh
-Installer script (cross-platform). Flags: --update (skip prompts), --config-only (remote servers)
+Cross-platform installer and installation checks
 .TP
 .B ~/.dotfiles/README.md
 Repository overview and installation instructions

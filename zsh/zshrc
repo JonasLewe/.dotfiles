@@ -1,5 +1,14 @@
 # Interactive shell configuration.
 
+typeset -U path fpath
+# Non-login terminals (for example inside an editor) may skip .zprofile.
+if [[ $OSTYPE == darwin* && -x /opt/homebrew/bin/brew ]]; then
+  if [[ ! -o login ]]; then
+    path=(/opt/homebrew/bin /opt/homebrew/sbin "${path[@]}")
+  fi
+  fpath=(/opt/homebrew/share/zsh/site-functions "${fpath[@]}")
+fi
+
 bindkey -v
 bindkey -M viins 'kj' vi-cmd-mode
 export KEYTIMEOUT=20
@@ -47,7 +56,7 @@ setopt share_history
 setopt append_history
 setopt AUTO_CD
 
-if ls --color=auto / &>/dev/null; then
+if [[ $OSTYPE == linux* ]]; then
   alias la="ls -lah --color"
 else
   alias la="ls -lahG"
@@ -60,7 +69,7 @@ export PYTHONDONTWRITEBYTECODE=1
 [[ -f "$HOME/.cargo/env" ]] && . "$HOME/.cargo/env"
 
 # Defer nvm's startup cost until a Node command is used.
-if [[ -d "$HOME/.nvm" ]]; then
+if [[ -s "$HOME/.nvm/nvm.sh" ]]; then
   export NVM_DIR="$HOME/.nvm"
   lazy_load_nvm() {
     unset -f nvm node npm npx
@@ -72,4 +81,6 @@ if [[ -d "$HOME/.nvm" ]]; then
   npx() { lazy_load_nvm; npx "$@"; }
 fi
 
-[[ ":$PATH:" != *":$HOME/.dual-graph:"* ]] && export PATH="$PATH:$HOME/.dual-graph"
+if [[ -d "$HOME/.dual-graph" ]]; then
+  path+=("$HOME/.dual-graph")
+fi

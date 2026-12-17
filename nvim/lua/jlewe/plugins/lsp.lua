@@ -164,7 +164,9 @@ return {
         })
 
         vim.lsp.enable(tooling.lsp_servers)
-        vim.lsp.enable("ghostty")
+        if vim.fn.executable("ghostty-ls") == 1 then
+          vim.lsp.enable("ghostty")
+        end
       end
 
       if vim.v.vim_did_enter == 1 then

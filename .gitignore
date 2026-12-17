@@ -9,9 +9,11 @@ ghostty/shaders/
 
 # Platform-specific symlink (created by install.sh)
 ghostty/platform.conf
+ghostty/platform.conf.bak*
 
 # Local Ghostty preferences (bootstrapped from config.example)
 ghostty/config
+ghostty/config.ghostty
 
 # Binaries (downloaded/extracted, not part of dotfiles)
 nvim-linux-x86_64/

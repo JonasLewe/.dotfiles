@@ -4,7 +4,8 @@ return {
   "nvim-treesitter/nvim-treesitter",
   -- The Neovim 0.12 rewrite explicitly does not support lazy-loading.
   lazy = false,
-  build = ":TSUpdate",
+  -- During installation the headless phase waits for the parsers itself.
+  build = not vim.env.DOTFILES_INSTALL and ":TSUpdate" or nil,
   config = function()
     local treesitter = require("nvim-treesitter")
     local parsers = require("jlewe.treesitter_languages")
@@ -16,7 +17,7 @@ return {
     local missing = vim.tbl_filter(function(lang)
       return not vim.list_contains(installed, lang)
     end, parsers)
-    if #missing > 0 and vim.env.DOTFILES_INSTALL ~= "1" then
+    if #missing > 0 and not vim.env.DOTFILES_INSTALL then
       vim.schedule(function()
         treesitter.install(missing, { summary = true })
       end)

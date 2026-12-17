@@ -38,6 +38,18 @@ nvim/
   Formatter, Linter und Debug-Adapter.
 - `install.lua` enthält den Headless-Bootstrap, den `install.sh` aufruft.
 
+## Installation prüfen
+
+`./install.sh --update` installiert fehlende Plugins und stellt danach die
+Versionen aus `lazy-lock.json` wieder her. Jede Phase verwendet eine temporäre
+Kopie der Datei. Der Installer wartet auf Treesitter und Mason und meldet
+fehlgeschlagene Installationen mit einem Fehlercode und dem Pfad zum Protokoll.
+
+`./install.sh --check` prüft die aktiven Plugin-Versionen, lädt die native
+FZF-Bibliothek und die Parser und kontrolliert die ausführbaren Mason-Dateien.
+Nach einem Rechnerwechsel kann `--update` inkompatible Bibliotheken neu bauen
+und fehlende oder inkompatible Mason-Werkzeuge erneut installieren.
+
 ## Bedienung nachschlagen
 
 Die Keymap-Beschreibungen in den Lua-Dateien sind die maßgebliche Referenz.
@@ -87,6 +99,7 @@ Ghostty ist eine Ausnahme: Die Anwendung liefert Filetype, Syntax und
 Kommentaroptionen über einen eigenen Neovim-Runtime-Pfad. Dieser Pfad bleibt
 beim Start bewusst erhalten. `ghostty-ls` stammt aus einer zusätzlichen
 Mason-Registry und wird deshalb separat in `plugins/lsp.lua` konfiguriert.
+Die Registry liefert Binärdateien für macOS auf Apple Silicon und Linux auf x86-64.
 
 Für GitLab-CI-Dateien verwendet YAML-LSP das lokale Schema unter `schemas/`.
 Herkunft, Anpassung und Update-Anleitung stehen in der
