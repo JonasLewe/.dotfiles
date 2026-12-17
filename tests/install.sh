@@ -23,7 +23,7 @@ cp "$root/borders/bordersrc" "$repo/borders/"
 # shellcheck disable=SC2016
 sed -e 's|/opt/homebrew|$FIXTURE/opt/homebrew|g' \
   -e 's|/usr/local|$FIXTURE/usr/local|g' \
-  -e 's|/usr/bin/arch|$FIXTURE/bin/arch|g' \
+  -e 's|/usr/bin/arch|"$FIXTURE/bin/arch"|g' \
   -e 's| -f /Library/Fonts/| -f "$FIXTURE"/Library/Fonts/|g' \
   -e 's| /Applications/Ghostty.app| "$FIXTURE/Applications/Ghostty.app"|g' \
   "$root/install.sh" >"$repo/install.sh"
@@ -156,6 +156,25 @@ if grep -Eq '^(universal-ctags|ghostty)$' "$fixture/--formula"; then exit 1; fi
 [[ "$config/nvim" -ef "$repo/nvim" && "$config/ghostty/platform.conf" -ef "$repo/ghostty/mac.conf" ]]
 [[ "$config/borders" -ef "$repo/borders" ]]
 [[ "$(git config --file "$home/.gitconfig.local" user.email)" == test@example.com ]]
+
+# Ghostty on macOS prepends "exec -l" to shell commands. Config validation
+# alone accepts a leading PATH assignment, which Bash then tries to execute.
+# shellcheck disable=SC2016
+ghostty_command="$(sed -n -e 's|/opt/homebrew|$FIXTURE/opt/homebrew|g' \
+  -e 's|/usr/local|$FIXTURE/usr/local|g' -e 's/^command = shell://p' "$config/ghostty/platform.conf")"
+[[ -n "$ghostty_command" ]]
+cat >"$brew_bin/tmux" <<'EOF'
+#!/bin/sh
+echo "$PATH"
+echo "$@"
+EOF
+chmod +x "$brew_bin/tmux"
+finder_path="$fixture/bin:/usr/bin:/bin:/usr/sbin:/sbin:/Applications/Ghostty.app/Contents/MacOS"
+env -i HOME="$home" FIXTURE="$fixture" PATH="$finder_path" "$BASH" --noprofile --norc \
+  -c "exec -l $ghostty_command" >"$fixture/ghostty-start"
+rm "$brew_bin/tmux"
+grep -Fxq "$brew_bin:$fixture/opt/homebrew/sbin:$fixture/usr/local/bin:$finder_path" "$fixture/ghostty-start"
+grep -Fxq 'new -A -s default' "$fixture/ghostty-start"
 
 echo custom >"$repo/ghostty/config"
 echo local >"$home/.zshrc.local"
