@@ -159,9 +159,21 @@ prepare_macos() {
   fi
 }
 
+has_eurkey_layout() (
+  local dir layout
+  # The old cask installed a standalone file. Current releases use a bundle.
+  shopt -s nullglob nocaseglob
+  for dir in "$HOME/Library/Keyboard Layouts" "/Library/Keyboard Layouts"; do
+    for layout in "$dir"/EurKEY*.keylayout "$dir"/*.bundle/Contents/Resources/EurKEY*.keylayout; do
+      if [[ -f "$layout" && -s "$layout" ]]; then return 0; fi
+    done
+  done
+  return 1
+)
+
 install_brew_packages() {
-  local kind="$1" installed package
-  local missing=()
+  local kind="$1" installed package args
+  local missing=() options=()
   shift
   installed="$(brew list "$kind" -1)"
   for package in "$@"; do
@@ -185,14 +197,19 @@ install_brew_packages() {
       if [[ -f "$HOME/Library/Fonts/JetBrainsMonoNerdFont-Regular.ttf" ||
         -f /Library/Fonts/JetBrainsMonoNerdFont-Regular.ttf ]]; then continue; fi
       ;;
+    eurkey-next)
+      if has_eurkey_layout; then continue; fi
+      options+=("--keyboard-layoutdir=$HOME/Library/Keyboard Layouts")
+      ;;
     esac
     missing+=("$package")
   done
   ((${#missing[@]})) || return 0
   if [[ "$CHECK_ONLY" == true ]]; then
-    die "Missing packages. Run brew install $kind ${missing[*]}"
+    printf -v args ' %q' "$kind" "${options[@]}" "${missing[@]}"
+    die "Missing packages. Run brew install$args"
   fi
-  brew install "$kind" "${missing[@]}"
+  brew install "$kind" "${options[@]}" "${missing[@]}"
 }
 
 verify_commands() {
@@ -253,7 +270,8 @@ install_packages() {
   Darwin)
     echo "=== macOS packages ==="
     install_brew_packages --formula "${MAC_FORMULAE[@]}" universal-ctags python
-    install_brew_packages --cask ghostty font-jetbrains-mono-nerd-font
+    install_brew_packages --cask ghostty font-jetbrains-mono-nerd-font eurkey-next
+    has_eurkey_layout || die "EurKEY layout files are missing. Run brew reinstall --cask --keyboard-layoutdir=\"\$HOME/Library/Keyboard Layouts\" eurkey-next"
     ;;
   Linux)
     command -v pacman &>/dev/null || {
@@ -411,6 +429,17 @@ report_ssh_config() {
   fi
 }
 
+report_macos_keyboard() {
+  local current
+  # A layout on disk still needs to be added and selected in System Settings.
+  current="$(defaults read com.apple.HIToolbox AppleCurrentKeyboardLayoutInputSourceID 2>/dev/null || true)"
+  echo "EurKEY installed. macOS reports keyboard layout: ${current:-unknown}"
+  if ! grep -qi eurkey <<<"$current"; then
+    echo "After first install, restart your Mac. Add EurKEY under System Settings > Keyboard > Text Input > Edit > +."
+    echo "Select it from the input menu in the menu bar. See README.md for Caps Lock and desktop shortcuts."
+  fi
+}
+
 setup_local_configs() (
   local git_email="$1"
   umask 077
@@ -489,6 +518,9 @@ main() {
   else
     set_default_shell
     echo "Dotfiles installed. Start a new login shell."
+  fi
+  if [[ "$OS" == Darwin && "$CONFIG_ONLY" == false ]]; then
+    report_macos_keyboard
   fi
 }
 

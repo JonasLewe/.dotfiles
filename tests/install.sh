@@ -25,6 +25,7 @@ sed -e 's|/opt/homebrew|$FIXTURE/opt/homebrew|g' \
   -e 's|/usr/local|$FIXTURE/usr/local|g' \
   -e 's|/usr/bin/arch|"$FIXTURE/bin/arch"|g' \
   -e 's| -f /Library/Fonts/| -f "$FIXTURE"/Library/Fonts/|g' \
+  -e 's|"/Library/Keyboard Layouts"|"$FIXTURE/Library/Keyboard Layouts"|g' \
   -e 's| /Applications/Ghostty.app| "$FIXTURE/Applications/Ghostty.app"|g' \
   "$root/install.sh" >"$repo/install.sh"
 
@@ -63,15 +64,30 @@ case "$1" in
     echo "$*" >>"$FIXTURE/events"
     kind="$2"
     shift 2
+    if [[ "$1" == --keyboard-layoutdir=* ]]; then
+      layouts="${1#*=}"
+      [[ "$kind" == --cask && "$layouts" == "$HOME/Library/Keyboard Layouts" ]]
+      shift
+    fi
     for package in "$@"; do
       if [[ "$package" == python ]]; then
         ln -s "$FIXTURE/bin/python3" "$FIXTURE/opt/homebrew/bin/python3"
         package=python@3.15
+      elif [[ "$package" == eurkey-next ]]; then
+        resources="$layouts/EurKEY-Next.bundle/Contents/Resources"
+        mkdir -p "$resources"
+        echo '<keyboard name="EurKEY Next"/>' >"$resources/EurKEY Next.keylayout"
       fi
       echo "$package" >>"$FIXTURE/$kind"
     done ;;
   *) exit 2 ;;
 esac
+EOF
+cat >"$fixture/bin/defaults" <<'EOF'
+#!/bin/sh
+echo "defaults $*" >>"$FIXTURE/events"
+[ "$*" = "read com.apple.HIToolbox AppleCurrentKeyboardLayoutInputSourceID" ] || exit 1
+cat "$FIXTURE/input-source"
 EOF
 cat >"$fixture/bin/nvim" <<'EOF'
 #!/bin/bash
@@ -127,6 +143,7 @@ expect_error() {
 }
 
 touch "$fixture/--cask"
+echo com.apple.keylayout.US >"$fixture/input-source"
 printf 'ctags\ngit\n' >"$fixture/--formula"
 echo old >"$config/nvim/init.lua"
 echo previous >"$config/nvim.bak/marker"
@@ -147,7 +164,9 @@ TEST_ARCH=x86_64 run_installer --update || {
 }
 grep -q '^native$' "$fixture/events"
 grep -q 'can override' "$fixture/log"
-grep -q 'install --cask ghostty font-jetbrains-mono-nerd-font' "$fixture/events"
+grep -Fxq "install --cask --keyboard-layoutdir=$home/Library/Keyboard Layouts ghostty font-jetbrains-mono-nerd-font eurkey-next" "$fixture/events"
+grep -Fq 'com.apple.keylayout.US' "$fixture/log"
+grep -Fq 'Select it from the input menu' "$fixture/log"
 grep -q 'install --formula .*tree-sitter-cli .*python' "$fixture/events"
 if grep -Eq '^(universal-ctags|ghostty)$' "$fixture/--formula"; then exit 1; fi
 [[ "$(grep -c '^git$' "$fixture/--formula")" == 1 ]]
@@ -178,11 +197,49 @@ grep -Fxq 'new -A -s default' "$fixture/ghostty-start"
 
 echo custom >"$repo/ghostty/config"
 echo local >"$home/.zshrc.local"
+echo de.felixfoertsch.keyboardlayout.EurKEY-Next.eurkeyv1.2 >"$fixture/input-source"
 run_installer --check
+grep -Fq 'eurkeyv1.2' "$fixture/log"
+if grep -Fq 'Select it from the input menu' "$fixture/log"; then exit 1; fi
 run_installer --update
 [[ "$(grep -c '^install ' "$fixture/events")" == 2 && "$(grep -c '^clone ' "$fixture/events")" == 2 ]]
 [[ "$(cat "$repo/ghostty/config")" == custom && "$(cat "$home/.zshrc.local")" == local ]]
 [[ ! -e "$config/nvim.bak.2" ]]
+
+# A stale receipt, an icon or an empty file cannot supply a keyboard layout.
+layouts="$home/Library/Keyboard Layouts"
+mv "$layouts/EurKEY-Next.bundle" "$fixture/saved.bundle"
+touch "$layouts/EurKEY.icns" "$layouts/EurKEY.keylayout"
+expect_error 'EurKEY layout files are missing' --check
+grep -vx eurkey-next "$fixture/--cask" >"$fixture/casks"
+mv "$fixture/casks" "$fixture/--cask"
+expect_error 'brew install --cask --keyboard-layoutdir=' --check
+grep -q ' eurkey-next$' "$fixture/log"
+[[ ! -e "$layouts/EurKEY-Next.bundle" ]]
+
+# Keep manual bundles and older system-wide layouts, even without a receipt.
+mv "$fixture/saved.bundle" "$layouts/EurKEY.bundle"
+run_installer --update
+mv "$layouts/EurKEY.bundle" "$fixture/saved.bundle"
+mkdir -p "$fixture/Library/Keyboard Layouts"
+echo '<keyboard name="EurKEY"/>' >"$fixture/Library/Keyboard Layouts/EurKEY.keylayout"
+rm "$fixture/input-source"
+run_installer --check
+grep -Fq 'keyboard layout: unknown' "$fixture/log"
+run_installer --update
+[[ "$(grep -c '^install ' "$fixture/events")" == 2 ]]
+
+# Upgrade a Mac that already has the rest of the dotfiles and still uses US.
+rm "$fixture/Library/Keyboard Layouts/EurKEY.keylayout"
+echo com.apple.keylayout.US >"$fixture/input-source"
+run_installer --update
+grep -Fxq "install --cask --keyboard-layoutdir=$layouts eurkey-next" "$fixture/events"
+run_installer --check
+grep -Fq 'com.apple.keylayout.US' "$fixture/log"
+grep -Fq 'Select it from the input menu' "$fixture/log"
+[[ "$(grep -c '^install ' "$fixture/events")" == 3 ]]
+if grep -E '^defaults ' "$fixture/events" | grep -v '^defaults read '; then exit 1; fi
+
 BINARY_ARCH=x86_64 expect_error 'Intel-only' --check
 BINARY_ARCH=linux expect_error 'Linux binary' --check
 VERSION=0.11.9 expect_error 'upgrade nvim' --check
@@ -190,6 +247,7 @@ FAIL_PHASE=tools expect_error 'fixture failure' --update
 mv "$home/.tmux.conf" "$home/.tmux.conf.saved"
 expect_error 'does not point' --check
 [[ ! -L "$home/.tmux.conf" ]]
+reads="$(grep -c '^defaults ' "$fixture/events")"
 TEST_OS=Linux run_installer --update
 [[ "$config/ghostty/platform.conf" -ef "$repo/ghostty/linux.conf" ]]
 TEST_OS=Linux run_installer --check
@@ -199,4 +257,5 @@ config="$home/.config"
 mkdir -p "$home"
 NO_CLT=1 run_installer --config-only
 [[ -L "$config/nvim" && ! -e "$config/ghostty" && ! -e "$home/.local/share/man" ]]
+[[ "$(grep -c '^defaults ' "$fixture/events")" == "$reads" && ! -e "$home/Library" ]]
 echo "Installer tests passed (Bash $BASH_VERSION)"
